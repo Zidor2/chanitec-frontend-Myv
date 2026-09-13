@@ -33,6 +33,7 @@ import {
   applyAllPermission,
   canManageUsers,
   hasAllAccess,
+  isHiddenSudoUser,
   isPageChecked,
   normalizePermissions,
   togglePagePermission
@@ -79,7 +80,7 @@ const UsersPage: React.FC<UsersPageProps> = ({
       setLoading(true);
       setError(null);
       const data = await authService.getAllUsers();
-      setUsers(data);
+      setUsers(data.filter((item) => !isHiddenSudoUser(item)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Impossible de charger les utilisateurs');
     } finally {
@@ -107,6 +108,11 @@ const UsersPage: React.FC<UsersPageProps> = ({
   const handleCreate = async () => {
     if (!formData.username.trim() || !formData.password) {
       setError("Nom d'utilisateur et mot de passe requis");
+      return;
+    }
+
+    if (isHiddenSudoUser({ username: formData.username })) {
+      setError("Nom d'utilisateur déjà utilisé");
       return;
     }
 

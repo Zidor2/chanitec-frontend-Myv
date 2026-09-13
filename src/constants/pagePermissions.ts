@@ -3,6 +3,12 @@ export interface PermissionUser {
   permissions?: string[] | string | null;
 }
 
+export const SUDO_USERNAME = 'sudo';
+
+export function isHiddenSudoUser(user?: { username?: string | null } | null): boolean {
+  return String(user?.username || '').trim().toLowerCase() === SUDO_USERNAME;
+}
+
 export const PAGE_KEYS = [
   'home',
   'quote',

@@ -23,6 +23,7 @@ import {
 import RefreshIcon from '@mui/icons-material/Refresh';
 import Layout from '../../components/Layout/Layout';
 import { apiService, ActivityLogEntry } from '../../services/api-service';
+import { isHiddenSudoUser } from '../../constants/pagePermissions';
 import './LogsPage.scss';
 
 interface LogsPageProps {
@@ -98,7 +99,7 @@ const LogsPage: React.FC<LogsPageProps> = ({
         dateFrom: filters.dateFrom || undefined,
         dateTo: filters.dateTo || undefined
       });
-      setItems(data.items || []);
+      setItems((data.items || []).filter((item) => !isHiddenSudoUser(item)));
       setTotal(data.total || 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Impossible de charger le journal');
