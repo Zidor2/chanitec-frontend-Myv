@@ -25,6 +25,7 @@ import PlanningPage from './pages/PlanningPage/PlanningPage';
 import UsersPage from './pages/UsersPage/UsersPage';
 import LogsPage from './pages/LogsPage/LogsPage';
 import { PageKey } from './constants/pagePermissions';
+import { ExperienceEngineHost } from './features/experience-engine';
 
 import './App.scss';
 
@@ -162,7 +163,7 @@ const LoginWrapper = () => {
 // Create a wrapper component that uses useNavigate
 const AppContent = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, isAdmin, logout } = useAuth();
   const [notification, setNotification] = useState({
     open: false,
     message: '',
@@ -277,6 +278,7 @@ const AppContent = () => {
 
           <QuoteProvider>
             <div>
+              <ExperienceEngineHost enabled={isAuthenticated} isAdmin={isAdmin} />
               <Routes>
                 <Route
               path="/login"

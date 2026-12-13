@@ -9,6 +9,8 @@
         "@mui/icons-material": "^7.0.1",
         "@mui/material": "^7.3.1",
         "@mui/system": "^7.3.1",
+        "@siteping/dashboard": "^0.3.1",
+        "@siteping/widget": "^0.12.1",
         "@testing-library/jest-dom": "^6.6.3",
         "@testing-library/react": "^16.3.0",
         "@testing-library/user-event": "^13.5.0",
@@ -65,6 +67,8 @@
         ]
     },
     "devDependencies": {
+        "@agent-feedback/core": "^0.2.1",
+        "@agent-feedback/react": "^0.2.1",
         "@types/jest": "^29.5.14",
         "@types/react-router-dom": "^5.3.3",
         "@types/uuid": "^10.0.0",

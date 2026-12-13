@@ -1,0 +1,216 @@
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { ExperienceEngineHost } from './ExperienceEngineHost';
+
+const renderHost = (enabled = true) => render(
+  <React.StrictMode>
+    <MemoryRouter initialEntries={['/clients']}>
+      <ExperienceEngineHost enabled={enabled} isAdmin={false} />
+    </MemoryRouter>
+  </React.StrictMode>
+);
+
+const getShadowRoot = () =>
+  document.querySelector('[data-chanitec-experience-engine]')?.shadowRoot ?? null;
+
+describe('ExperienceEngineHost', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    global.fetch = jest.fn();
+  });
+
+  it('remains inert while disabled', () => {
+    const { unmount } = renderHost(false);
+
+    expect(getShadowRoot()).toBeNull();
+    unmount();
+  });
+
+  it('mounts the launcher, opens the prototype, and closes with Escape', async () => {
+    const { unmount } = renderHost();
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+    expect(document.querySelectorAll('[data-chanitec-experience-engine]')).toHaveLength(1);
+
+    const shadowRoot = getShadowRoot();
+    const launcher = shadowRoot?.querySelector<HTMLButtonElement>('.cee-launcher');
+    expect(launcher).not.toBeNull();
+
+    fireEvent.click(launcher!);
+    expect(shadowRoot?.querySelector('[role="dialog"]')).toBeNull();
+    expect(shadowRoot?.querySelector('.cee-backdrop--selection')).not.toBeNull();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(shadowRoot?.querySelector('[role="dialog"]')).toBeNull());
+
+    unmount();
+    expect(getShadowRoot()).toBeNull();
+  });
+
+  it('selects an existing business element without invoking its click handler', async () => {
+    const businessClick = jest.fn();
+    const businessButton = document.createElement('button');
+    businessButton.id = 'client-save';
+    businessButton.textContent = 'Enregistrer';
+    businessButton.addEventListener('click', businessClick);
+    document.body.appendChild(businessButton);
+    const { unmount } = renderHost();
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+
+    const shadowRoot = getShadowRoot();
+    fireEvent.click(shadowRoot!.querySelector<HTMLButtonElement>('.cee-launcher')!);
+    fireEvent.mouseMove(businessButton);
+    fireEvent.click(businessButton);
+
+    expect(businessClick).not.toHaveBeenCalled();
+    expect(shadowRoot!.textContent).toContain('Ajouter un commentaire');
+    expect(shadowRoot!.querySelector('#cee-feedback-comment')).not.toBeNull();
+
+    unmount();
+    businessButton.remove();
+  });
+
+  it('submits feedback for the selected element to the API', async () => {
+    localStorage.setItem('auth_token', 'test-token');
+    (global.fetch as jest.Mock).mockImplementation((_url, options?: RequestInit) => {
+      if (!options?.method || options.method === 'GET') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [],
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          id: 1,
+          userId: 1,
+          route: '/clients',
+          selector: { selector: '#feedback-target' },
+          comment: 'Je souhaite un libellé plus clair.',
+          status: false,
+          createdAt: '2026-12-13T00:00:00.000Z',
+        }),
+      });
+    });
+    const businessButton = document.createElement('button');
+    businessButton.id = 'feedback-target';
+    businessButton.textContent = 'Modifier';
+    document.body.appendChild(businessButton);
+    const { unmount } = renderHost();
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+
+    const shadowRoot = getShadowRoot()!;
+    fireEvent.click(shadowRoot.querySelector<HTMLButtonElement>('.cee-launcher')!);
+    fireEvent.click(businessButton);
+
+    const comment = shadowRoot.querySelector<HTMLTextAreaElement>('#cee-feedback-comment');
+    fireEvent.change(comment!, { target: { value: 'Je souhaite un libellé plus clair.' } });
+    fireEvent.submit(shadowRoot.querySelector('form.cee-feedback')!);
+
+    await waitFor(() => expect(shadowRoot.querySelector('.cee-feedback-pin')).not.toBeNull());
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/experience/feedback'),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer test-token',
+        }),
+      })
+    );
+    const request = (global.fetch as jest.Mock).mock.calls.find(
+      ([, options]) => options?.method === 'POST'
+    )[1] as RequestInit;
+    expect(JSON.parse(request.body as string)).toMatchObject({
+      comment: 'Je souhaite un libellé plus clair.',
+      route: '/clients',
+      selector: { selector: '#feedback-target' },
+    });
+
+    unmount();
+    businessButton.remove();
+  });
+
+  it('cancels selection without saving feedback', async () => {
+    const businessButton = document.createElement('button');
+    businessButton.id = 'cancel-target';
+    businessButton.textContent = 'Annuler le test';
+    document.body.appendChild(businessButton);
+    const { unmount } = renderHost();
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+
+    const shadowRoot = getShadowRoot()!;
+    fireEvent.click(shadowRoot.querySelector<HTMLButtonElement>('.cee-launcher')!);
+    fireEvent.click(businessButton);
+    fireEvent.click(shadowRoot.querySelector<HTMLButtonElement>('.cee-secondary')!);
+
+    expect(shadowRoot.querySelector('[role="dialog"]')).toBeNull();
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    unmount();
+    businessButton.remove();
+  });
+
+  it('renders route feedback as a CEE-only pin and updates its status', async () => {
+    const target = document.createElement('button');
+    target.id = 'existing-feedback';
+    target.textContent = 'Cible';
+    document.body.appendChild(target);
+    localStorage.setItem('auth_token', 'test-token');
+    const record = {
+      id: 8,
+      userId: 1,
+      route: '/clients',
+      selector: {
+        strategy: 'existing-id',
+        selector: '#existing-feedback',
+        route: '/clients',
+        reliability: 'high',
+        score: 95,
+        reason: 'Unique match.',
+        status: 'unique',
+        matchCount: 1,
+        generatedAt: '2026-12-13T00:00:00.000Z',
+        summary: { tag: 'button', role: 'button', text: null },
+        fingerprint: 'button:body',
+      },
+      comment: 'Rendre ce bouton plus visible.',
+      status: false,
+      createdAt: '2026-12-13T00:00:00.000Z',
+    };
+    (global.fetch as jest.Mock).mockImplementation((_url, options?: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        status: options?.method === 'PATCH' ? 200 : 200,
+        json: async () => options?.method === 'PATCH'
+          ? { ...record, status: true }
+          : [record],
+      })
+    );
+
+    const { unmount } = renderHost();
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+    expect(getShadowRoot()!.querySelector('.cee-feedback-pin')).toBeNull();
+
+    fireEvent.click(getShadowRoot()!.querySelector<HTMLButtonElement>('.cee-launcher')!);
+    await waitFor(() =>
+      expect(getShadowRoot()!.querySelector('.cee-feedback-pin')).not.toBeNull()
+    );
+
+    const checkbox = getShadowRoot()!.querySelector<HTMLInputElement>(
+      '.cee-feedback-pin input[type="checkbox"]'
+    )!;
+    fireEvent.click(checkbox);
+    await waitFor(() =>
+      expect(getShadowRoot()!.querySelector('.cee-feedback-pin--done')).not.toBeNull()
+    );
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/experience/feedback/8/status'),
+      expect.objectContaining({ method: 'PATCH' })
+    );
+
+    unmount();
+    target.remove();
+  });
+});
