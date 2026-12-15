@@ -257,6 +257,12 @@ export const resolveSelectorElements = (
   } else {
     try {
       matches = Array.from(root.querySelectorAll<HTMLElement>(record.selector));
+      // Comments saved when a field was a single-line <input> still resolve after it became a <textarea>.
+      if (matches.length === 0 && record.strategy === 'dom-path' && /(^|\s)input$/.test(record.selector)) {
+        matches = Array.from(
+          root.querySelectorAll<HTMLElement>(record.selector.replace(/input$/, 'textarea'))
+        );
+      }
     } catch {
       return [];
     }

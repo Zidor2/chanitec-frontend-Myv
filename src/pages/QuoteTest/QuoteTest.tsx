@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import PrintBackgroundLogos from '../../components/PrintBackgroundLogos/PrintBackgroundLogos';
 import { formatNumberWithSpaces, calculateTotalWithRemise, calculateTotalWithRemiseAndHBC, calculateVAT } from '../../utils/calculations';
 import { apiService } from '../../services/api-service';
+import QuoteObjectField from './QuoteObjectField';
 
 interface QuoteTestProps {
   currentPath: string;
@@ -207,10 +208,9 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
             </div>
             <div className="client-info-label">OBJET:</div>
             <div className="client-info-value">
-              <input
-                type="text"
+              <QuoteObjectField
                 value={currentQuote.object}
-                onChange={e => setQuoteField('object', e.target.value)}
+                onChange={value => setQuoteField('object', value)}
                 disabled={isReadOnly}
               />
             </div>
@@ -252,16 +252,16 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
               {currentQuote.hbc !== undefined && currentQuote.hbc !== null && currentQuote.hbc > 0 && (
                 <tr>
                   <th>HBC ({currentQuote.hbc.toFixed(2)}%):</th>
-                  <td>{formatNumberWithSpaces(totalAfterHBC - totalAfterRemise)}</td>
+                  <td>$ {formatNumberWithSpaces(totalAfterHBC - totalAfterRemise)}</td>
                 </tr>
               )}
               <tr>
-                <th>TVA:</th>
-                <td>{formatNumberWithSpaces(calculateVAT(totalAfterHBC))}</td>
+                <th>TVA (16%):</th>
+                <td>$ {formatNumberWithSpaces(calculateVAT(totalAfterHBC))}</td>
               </tr>
               <tr>
                 <th>TOTAL OFFRE USD TTC:</th>
-                <td>{formatNumberWithSpaces(currentQuote.totalTTC)}</td>
+                <td>$ {formatNumberWithSpaces(currentQuote.totalTTC)}</td>
               </tr>
             </tbody>
           </table>
@@ -338,7 +338,7 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
                 <th className="col-desc">Description</th>
                 <th className="col-num">Nb technicien</th>
                 <th className="col-num">Nb heures</th>
-                <th className="col-num">Majo Weekend</th>
+                <th className="col-num" style={{ fontSize: '9px' }}>Majo Weekend</th>
                 <th className="col-num">PR €</th>
                 <th className="col-num">PR $</th>
                 <th className="col-num">PV/u $</th>
@@ -371,7 +371,7 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
         {!isPdfMode && (
           <div className="quote-actions">
             <button type="button" className="btn-save" onClick={handlePrint}>
-              Imprimer
+              Imprimer / Enregistrer
             </button>
           </div>
         )}

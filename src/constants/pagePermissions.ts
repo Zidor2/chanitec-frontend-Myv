@@ -19,6 +19,7 @@ export const PAGE_KEYS = [
   'planning',
   'org-chart',
   'users',
+  'tutorials',
   'logs',
   'financial',
   'help'
@@ -36,6 +37,7 @@ export const PAGE_DEFINITIONS: { key: PageKey; label: string; path: string }[] =
   { key: 'planning', label: 'Planning', path: '/planning' },
   { key: 'org-chart', label: 'Organigramme', path: '/org-chart' },
   { key: 'users', label: 'Utilisateurs', path: '/users' },
+  { key: 'tutorials', label: 'Tutoriels', path: '/tutorials' },
   { key: 'logs', label: 'Journal', path: '/logs' },
   { key: 'financial', label: 'Financier', path: '/financial' },
   { key: 'help', label: 'Aide', path: '/help' }
@@ -54,6 +56,7 @@ const PATH_ALIASES: { prefix: string; page: PageKey }[] = [
   { prefix: '/planning', page: 'planning' },
   { prefix: '/org-chart', page: 'org-chart' },
   { prefix: '/users', page: 'users' },
+  { prefix: '/tutorials', page: 'tutorials' },
   { prefix: '/logs', page: 'logs' },
   { prefix: '/financial', page: 'financial' },
   { prefix: '/help', page: 'help' },

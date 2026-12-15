@@ -35,7 +35,29 @@ export const experienceEngineStyles = `
     background: #0d47a1;
   }
 
+  .cee-tutorial-launcher {
+    display: none;
+    position: fixed;
+    right: 88px;
+    bottom: 24px;
+    z-index: 10020;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid #1565c0;
+    border-radius: 24px;
+    background: #fff;
+    color: #1565c0;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(21, 101, 192, 0.2);
+    font-weight: 700;
+  }
+
+  .cee-tutorial-launcher:hover {
+    background: #eff6ff;
+  }
+
   .cee-launcher:focus-visible,
+  .cee-tutorial-launcher:focus-visible,
   .cee-close:focus-visible {
     outline: 3px solid #ffb300;
     outline-offset: 3px;
@@ -62,6 +84,62 @@ export const experienceEngineStyles = `
     border: 3px solid #ffb300;
     border-radius: 6px;
     box-shadow: 0 0 0 4px rgba(255, 179, 0, 0.2);
+  }
+
+  .cee-target-picker {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    z-index: 10030;
+    display: grid;
+    gap: 4px;
+    width: min(520px, calc(100vw - 32px));
+    padding: 12px 16px;
+    border: 2px solid #ffb300;
+    border-radius: 10px;
+    background: #fff;
+    color: #172033;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+
+  .cee-target-picker span {
+    color: #475569;
+    font-size: 13px;
+  }
+
+  .cee-target-picker button {
+    justify-self: end;
+    border: 0;
+    background: transparent;
+    color: #1565c0;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  .cee-pin-marker {
+    position: fixed;
+    z-index: 10026;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #dc2626;
+    color: #fff;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
+  }
+
+  .cee-pin-marker--done {
+    background: #16a34a;
   }
 
   .cee-feedback-pin {
@@ -266,6 +344,114 @@ export const experienceEngineStyles = `
     gap: 8px;
   }
 
+  .cee-tutorial-surface {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    pointer-events: none;
+  }
+
+  .cee-tutorial-blocker {
+    position: fixed;
+    inset: 0;
+    z-index: 10010;
+    pointer-events: auto;
+  }
+
+  .cee-tutorial-panel {
+    position: fixed;
+    z-index: 10020;
+    width: min(360px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    padding: 16px;
+    border-radius: 12px;
+    background: #fff;
+    color: #172033;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+    overflow: auto;
+    pointer-events: auto;
+  }
+
+  .cee-tutorial-target {
+    z-index: 10011;
+    box-shadow:
+      0 0 0 4px rgba(255, 179, 0, 0.3),
+      0 0 0 100vmax rgba(15, 23, 42, 0.62);
+  }
+
+  .cee-tutorial-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .cee-tutorial-list {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .cee-tutorial-card {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #172033;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .cee-tutorial-card:hover {
+    border-color: #1565c0;
+    background: #f8fbff;
+  }
+
+  .cee-tutorial-card span {
+    color: #4a5568;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .cee-tutorial-card small {
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  .cee-tutorial-actions {
+    margin-top: 16px;
+  }
+
+  .cee-target-warning {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 10px;
+    border-radius: 6px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 13px;
+  }
+
+  .cee-target-warning p {
+    margin: 0;
+  }
+
+  .cee-tutorial-skip {
+    display: block;
+    margin: 12px 0 0 auto;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
   .cee-feedback {
     display: grid;
     gap: 8px;
@@ -337,6 +523,12 @@ export const experienceEngineStyles = `
     .cee-launcher {
       right: 16px;
       bottom: 16px;
+    }
+
+    .cee-tutorial-launcher {
+      right: 80px;
+      bottom: 16px;
+      padding: 0 12px;
     }
 
     .cee-popover {

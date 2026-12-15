@@ -7,6 +7,15 @@ import {
   updateFeedbackStatus,
 } from '../feedback/feedbackApi';
 import { resolveSelectorElements, selectElement } from '../selectors/selectorEngine';
+import { TutorialPlayer } from '../tutorials/TutorialPlayer';
+import { demoTutorials } from '../tutorials/tutorialCatalog';
+import { listTutorials } from '../tutorials/tutorialApi';
+import { authService } from '../../../services/auth-service';
+import {
+  cancelTargetSelection,
+  completeTargetSelection,
+  readPendingTargetSelection,
+} from '../tutorials/tutorialBuilderStorage';
 import {
   ExperienceEngineAdapter,
   ExperienceEngineConfig,
@@ -61,6 +70,11 @@ export const ExperienceEngineOverlay = ({
   adapter,
 }: ExperienceEngineOverlayProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [tutorialsOpen, setTutorialsOpen] = useState(false);
+  const [tutorials, setTutorials] = useState(demoTutorials);
+  const [tutorialLoadError, setTutorialLoadError] = useState<string | null>(null);
+  const [tutorialsLoading, setTutorialsLoading] = useState(false);
+  const [tutorialTargetSelection, setTutorialTargetSelection] = useState(false);
   const [selectionMode, setSelectionMode] = useState<SelectionMode>('idle');
   const [launcherGeometry, setLauncherGeometry] = useState<Geometry | null>(null);
   const [targetGeometry, setTargetGeometry] = useState<Geometry | null>(null);
@@ -75,6 +89,7 @@ export const ExperienceEngineOverlay = ({
   const [feedbackPins, setFeedbackPins] = useState<FeedbackPin[]>([]);
   const [pinError, setPinError] = useState<string | null>(null);
   const [updatingFeedbackId, setUpdatingFeedbackId] = useState<number | null>(null);
+  const [openPinId, setOpenPinId] = useState<number | null>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -96,12 +111,31 @@ export const ExperienceEngineOverlay = ({
     setIsOpen(false);
     setFeedbackRecords([]);
     setFeedbackPins([]);
+    setOpenPinId(null);
     setPinError(null);
+    if (tutorialTargetSelection) {
+      cancelTargetSelection();
+      window.location.hash = '#/tutorials';
+      setTutorialTargetSelection(false);
+    }
     requestAnimationFrame(() => {
       previousFocus?.focus();
       previousFocusRef.current = null;
     });
-  }, []);
+  }, [tutorialTargetSelection]);
+
+  useEffect(() => {
+    if (!adapter.isAdmin || !readPendingTargetSelection()) {
+      return;
+    }
+    const pending = readPendingTargetSelection();
+    if (!pending || pending.route !== adapter.currentPath) {
+      return;
+    }
+    setTutorialTargetSelection(true);
+    setIsOpen(true);
+    setSelectionMode('selecting');
+  }, [adapter.currentPath, adapter.isAdmin]);
 
   const updateGeometry = useCallback(() => {
     if (launcherRef.current) {
@@ -217,7 +251,17 @@ export const ExperienceEngineOverlay = ({
       event.stopImmediatePropagation();
       selectedElementRef.current = target;
       setTargetGeometry(readGeometry(target));
-      setSelectedRecord(selectElement(target, adapter.currentPath));
+      const selector = selectElement(target, adapter.currentPath);
+      if (tutorialTargetSelection) {
+        completeTargetSelection(selector);
+        selectedElementRef.current = null;
+        setTargetGeometry(null);
+        setSelectionMode('idle');
+        setTutorialTargetSelection(false);
+        setIsOpen(false);
+        return;
+      }
+      setSelectedRecord(selector);
       setFeedbackComment('');
       setFeedbackMessage(null);
       setSelectionMode('selected');
@@ -231,7 +275,7 @@ export const ExperienceEngineOverlay = ({
       document.removeEventListener('click', handlePointerSelection, true);
       hoveredElementRef.current = null;
     };
-  }, [adapter.currentPath, isOpen, selectionMode]);
+  }, [adapter.currentPath, isOpen, selectionMode, tutorialTargetSelection]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -355,6 +399,49 @@ export const ExperienceEngineOverlay = ({
     }
   };
 
+  const openTutorials = () => {
+    if (isOpen) {
+      previousFocusRef.current = null;
+      close();
+    }
+    setTutorialsOpen(true);
+  };
+
+  useEffect(() => {
+    if (!tutorialsOpen) {
+      return;
+    }
+    if (!authService.getToken()) {
+      setTutorialsLoading(false);
+      return;
+    }
+    let active = true;
+    setTutorialsLoading(true);
+    setTutorialLoadError(null);
+    listTutorials(adapter.currentPath)
+      .then((records) => {
+        if (active) {
+          setTutorials(records);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setTutorials(demoTutorials);
+          setTutorialLoadError(
+            error instanceof Error ? error.message : 'Impossible de charger les tutoriels.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setTutorialsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [adapter.currentPath, tutorialsOpen]);
+
   const popoverWidth = Math.min(320, window.innerWidth - 32);
   const targetRight = targetGeometry ? targetGeometry.left + targetGeometry.width : 0;
   const availableRight = window.innerWidth - targetRight - 16;
@@ -394,6 +481,11 @@ export const ExperienceEngineOverlay = ({
       )}
 
       {isOpen && feedbackPins.map(({ record, geometry }) => {
+        const isExpanded = openPinId === record.id;
+        const markerStyle: React.CSSProperties = {
+          left: geometry.left + geometry.width - 9,
+          top: geometry.top - 9,
+        };
         const pinWidth = Math.min(260, window.innerWidth - 32);
         const targetRight = geometry.left + geometry.width;
         const left = window.innerWidth - targetRight - 16 >= pinWidth
@@ -404,28 +496,49 @@ export const ExperienceEngineOverlay = ({
           top: Math.max(16, Math.min(geometry.top, window.innerHeight - 150)),
         };
         return (
-          <div
-            key={record.id}
-            className={`cee-feedback-pin${record.status ? ' cee-feedback-pin--done' : ''}`}
-            style={style}
-            role="note"
-          >
-            <p>{record.comment}</p>
-            <label>
-              <input
-                type="checkbox"
-                checked={record.status}
-                disabled={updatingFeedbackId === record.id}
-                onChange={(event) => handleFeedbackStatus(record, event.target.checked)}
-              />
-              {record.status ? 'Résolu' : 'Marquer comme résolu'}
-            </label>
-          </div>
+          <React.Fragment key={record.id}>
+            <button
+              type="button"
+              className={`cee-pin-marker${record.status ? ' cee-pin-marker--done' : ''}`}
+              style={markerStyle}
+              aria-label={record.status ? 'Commentaire résolu' : 'Commentaire à traiter'}
+              aria-expanded={isExpanded}
+              onClick={() => setOpenPinId(isExpanded ? null : record.id)}
+            >
+              {record.status ? '✓' : ''}
+            </button>
+            {isExpanded && (
+              <div
+                className={`cee-feedback-pin${record.status ? ' cee-feedback-pin--done' : ''}`}
+                style={style}
+                role="note"
+              >
+                <p>{record.comment}</p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={record.status}
+                    disabled={updatingFeedbackId === record.id}
+                    onChange={(event) => handleFeedbackStatus(record, event.target.checked)}
+                  />
+                  {record.status ? 'Résolu' : 'Marquer comme résolu'}
+                </label>
+              </div>
+            )}
+          </React.Fragment>
         );
       })}
 
       {isOpen && pinError && (
         <div className="cee-pin-error" role="alert">{pinError}</div>
+      )}
+
+      {tutorialTargetSelection && isOpen && (
+        <div className="cee-target-picker" role="status">
+          <strong>Choisissez un élément</strong>
+          <span>Cliquez sur le bouton ou le lien qui fera avancer le tutoriel.</span>
+          <button type="button" onClick={close}>Annuler</button>
+        </div>
       )}
 
       <button
@@ -434,6 +547,7 @@ export const ExperienceEngineOverlay = ({
         className="cee-launcher"
         aria-label={isOpen ? 'Fermer Chanitec Experience Engine' : 'Ouvrir Chanitec Experience Engine'}
         aria-expanded={isOpen}
+        disabled={tutorialsOpen}
         onClick={() => {
           if (isOpen) {
             close();
@@ -446,6 +560,29 @@ export const ExperienceEngineOverlay = ({
       >
         CEE
       </button>
+
+      <button
+        type="button"
+        className="cee-tutorial-launcher"
+        aria-label="Open tutorials"
+        aria-expanded={tutorialsOpen}
+        disabled={tutorialsOpen}
+        onClick={openTutorials}
+      >
+        Tutorials
+      </button>
+
+      {tutorialsOpen && (
+        <>
+          <TutorialPlayer
+            tutorials={tutorials}
+            currentPath={adapter.currentPath}
+            loading={tutorialsLoading}
+            loadError={tutorialLoadError}
+            onClose={() => setTutorialsOpen(false)}
+          />
+        </>
+      )}
 
       {isOpen && selectionMode === 'selected' && selectedRecord && (
         <div

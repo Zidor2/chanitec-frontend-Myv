@@ -47,6 +47,30 @@ describe('ExperienceEngineHost', () => {
     expect(getShadowRoot()).toBeNull();
   });
 
+  it('opens tutorials separately and starts only after an explicit selection', async () => {
+    const { unmount } = renderHost();
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+
+    const shadowRoot = getShadowRoot()!;
+    fireEvent.click(shadowRoot.querySelector<HTMLButtonElement>('.cee-tutorial-launcher')!);
+    expect(shadowRoot.querySelector('[role="dialog"]')?.textContent)
+      .toContain('Choose a tutorial');
+    expect(shadowRoot.querySelector('.cee-backdrop--selection')).toBeNull();
+
+    fireEvent.click(shadowRoot.querySelector<HTMLButtonElement>('.cee-tutorial-card')!);
+    expect(shadowRoot.textContent).toContain('Start tutorial');
+    expect(shadowRoot.textContent).not.toContain('Step 1 of 2');
+
+    fireEvent.click(
+      Array.from(shadowRoot.querySelectorAll<HTMLButtonElement>('button'))
+        .find((button) => button.textContent === 'Start tutorial')!
+    );
+    expect(shadowRoot.textContent).toContain('Step 1 of 2');
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    unmount();
+  });
+
   it('selects an existing business element without invoking its click handler', async () => {
     const businessClick = jest.fn();
     const businessButton = document.createElement('button');
@@ -109,7 +133,8 @@ describe('ExperienceEngineHost', () => {
     fireEvent.change(comment!, { target: { value: 'Je souhaite un libellé plus clair.' } });
     fireEvent.submit(shadowRoot.querySelector('form.cee-feedback')!);
 
-    await waitFor(() => expect(shadowRoot.querySelector('.cee-feedback-pin')).not.toBeNull());
+    await waitFor(() => expect(shadowRoot.querySelector('.cee-pin-marker')).not.toBeNull());
+    expect(shadowRoot.querySelector('.cee-feedback-pin')).toBeNull();
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/experience/feedback'),
       expect.objectContaining({
@@ -195,16 +220,22 @@ describe('ExperienceEngineHost', () => {
 
     fireEvent.click(getShadowRoot()!.querySelector<HTMLButtonElement>('.cee-launcher')!);
     await waitFor(() =>
-      expect(getShadowRoot()!.querySelector('.cee-feedback-pin')).not.toBeNull()
+      expect(getShadowRoot()!.querySelector('.cee-pin-marker')).not.toBeNull()
     );
+    expect(getShadowRoot()!.querySelector('.cee-pin-marker--done')).toBeNull();
+    expect(getShadowRoot()!.querySelector('.cee-feedback-pin')).toBeNull();
+
+    fireEvent.click(getShadowRoot()!.querySelector<HTMLButtonElement>('.cee-pin-marker')!);
+    expect(getShadowRoot()!.querySelector('.cee-feedback-pin')).not.toBeNull();
 
     const checkbox = getShadowRoot()!.querySelector<HTMLInputElement>(
       '.cee-feedback-pin input[type="checkbox"]'
     )!;
     fireEvent.click(checkbox);
     await waitFor(() =>
-      expect(getShadowRoot()!.querySelector('.cee-feedback-pin--done')).not.toBeNull()
+      expect(getShadowRoot()!.querySelector('.cee-pin-marker--done')).not.toBeNull()
     );
+    expect(getShadowRoot()!.querySelector('.cee-pin-marker--done')!.textContent).toBe('✓');
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/experience/feedback/8/status'),
       expect.objectContaining({ method: 'PATCH' })

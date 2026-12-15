@@ -32,6 +32,7 @@ import {
   ManageAccounts,
   ListAlt,
   Schedule as ScheduleIcon,
+  School,
   Add as AddIcon,
   ChevronLeft,
   ChevronRight,
@@ -117,6 +118,9 @@ const Layout: React.FC<LayoutProps> = ({
       { path: '/planning', label: 'Planning', icon: <ScheduleIcon />, page: 'planning' as const },
       { path: '/org-chart', label: 'Organigramme', icon: <BusinessOutlined />, page: 'org-chart' as const },
       { path: '/users', label: 'Utilisateurs', icon: <ManageAccounts />, page: 'users' as const },
+      ...(user?.role === 'admin'
+        ? [{ path: '/tutorials', label: 'Tutoriels', icon: <School />, page: 'tutorials' as const }]
+        : []),
       { path: '/logs', label: 'Journal', icon: <ListAlt />, page: 'logs' as const },
       { path: '/financial', label: 'Financier', icon: <AccountBalance />, page: 'financial' as const },
       { path: '/help', label: 'Aide', icon: <QuestionAnswer />, page: 'help' as const }

@@ -24,6 +24,7 @@ import FinancialPage from './pages/FinancialPage/FinancialPage';
 import PlanningPage from './pages/PlanningPage/PlanningPage';
 import UsersPage from './pages/UsersPage/UsersPage';
 import LogsPage from './pages/LogsPage/LogsPage';
+import TutorialsPage from './pages/TutorialsPage/TutorialsPage';
 import { PageKey } from './constants/pagePermissions';
 import { ExperienceEngineHost } from './features/experience-engine';
 
@@ -452,6 +453,15 @@ const AppContent = () => {
               element={
                 <ProtectedRoute page="users">
                   <UsersPage currentPath="/users" onNavigate={handleNavigate} onLogout={handleLogout} />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/tutorials"
+              element={
+                <ProtectedRoute page="tutorials">
+                  <TutorialsPage currentPath="/tutorials" onNavigate={handleNavigate} onLogout={handleLogout} />
                 </ProtectedRoute>
               }
             />
