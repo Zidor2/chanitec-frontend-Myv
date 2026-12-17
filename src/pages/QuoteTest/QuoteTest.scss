@@ -218,6 +218,12 @@ $quote-muted-bg: #f7f8fa;
   word-break: break-word;
 }
 
+.data-table .col-index {
+  width: 36px;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .data-table .col-num {
   text-align: right;
   width: 90px;
@@ -236,10 +242,6 @@ $quote-muted-bg: #f7f8fa;
 
 .data-table.labor-table .col-num {
   width: 78px;
-}
-
-.data-table.labor-table .col-desc {
-  width: auto;
 }
 
 .data-table .totals-row td {

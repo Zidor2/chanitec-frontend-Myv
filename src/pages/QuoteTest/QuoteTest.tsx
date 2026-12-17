@@ -279,6 +279,7 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
           <table className="data-table">
             <thead>
               <tr>
+                <th className="col-index">N°</th>
                 <th className="col-desc">Description</th>
                 <th className="col-num">Qté</th>
                 <th className="col-num">PR €</th>
@@ -296,6 +297,7 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
                 const pvTotal = item.quantity * pvUnit;
                 return (
                   <tr key={idx}>
+                    <td className="col-index">{idx + 1}</td>
                     <td className="col-desc">{item.description}</td>
                     <td className="col-num">{item.quantity}</td>
                     <td className="col-num">{formatNumberWithSpaces(item.priceEuro)}</td>
@@ -308,7 +310,7 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
             </tbody>
             <tfoot>
               <tr className="totals-row">
-                <td colSpan={5} className="totals-label">TOTAL FOURNITURE $ HT:</td>
+                <td colSpan={6} className="totals-label">TOTAL FOURNITURE $ HT:</td>
                 <td className="col-num">
                   {formatNumberWithSpaces(
                     currentQuote.supplyItems.reduce((sum, item) => {
@@ -335,7 +337,6 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
           <table className="data-table labor-table">
             <thead>
               <tr>
-                <th className="col-desc">Description</th>
                 <th className="col-num">Nb technicien</th>
                 <th className="col-num">Nb heures</th>
                 <th className="col-num" style={{ fontSize: '9px' }}>Majo Weekend</th>
@@ -348,7 +349,6 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
             <tbody>
               {currentQuote.laborItems.map((item, idx) => (
                 <tr key={idx}>
-                  <td className="col-desc">{item.description}</td>
                   <td className="col-num">{item.nbTechnicians}</td>
                   <td className="col-num">{item.nbHours}</td>
                   <td className="col-num">{item.weekendMultiplier}</td>
@@ -361,7 +361,7 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
             </tbody>
             <tfoot>
               <tr className="totals-row">
-                <td colSpan={7} className="totals-label">TOTAL MO $ HT:</td>
+                <td colSpan={6} className="totals-label">TOTAL MO $ HT:</td>
                 <td className="col-num">{formatNumberWithSpaces(currentQuote.totalLaborHT)}</td>
               </tr>
             </tfoot>
