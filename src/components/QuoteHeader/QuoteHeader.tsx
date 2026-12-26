@@ -99,7 +99,7 @@ const QuoteHeader: React.FC<QuoteHeaderProps> = ({
           return;
         }
 
-        const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+        const API_BASE_URL = process.env.REACT_APP_API_URL || '/api';
         const sitesUrl = `${API_BASE_URL}/sites/by-client?clientId=${selectedClient.id}`;
         console.log('Sending request to:', sitesUrl);
 

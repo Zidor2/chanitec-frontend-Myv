@@ -12,6 +12,7 @@ export interface PriceOffer {
   tva: number;
   totalTTC: number;
   remise?: number;
+  hbc?: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -36,6 +36,8 @@ export interface CreateEmployeeDTO {
 
 export interface UpdateEmployeeDTO extends Partial<CreateEmployeeDTO> {}
 
+const API_BASE_URL = process.env.REACT_APP_API_URL || '/api';
+
 const parseResponse = async (response: Response) => {
   if (response.status === 204) {
     return null;
@@ -51,22 +53,22 @@ const parseResponse = async (response: Response) => {
 
 class EmployeeService {
   async getAllEmployees(): Promise<Employee[]> {
-    const response = await fetch(`${process.env.REACT_APP_API_URL}/employees`);
+    const response = await fetch(`${API_BASE_URL}/employees`);
     return parseResponse(response);
   }
 
   async getEmployeeById(id: number): Promise<Employee> {
-    const response = await fetch(`${process.env.REACT_APP_API_URL}/employees/${id}`);
+    const response = await fetch(`${API_BASE_URL}/employees/${id}`);
     return parseResponse(response);
   }
 
   async getEmployeeInterventions(id: number): Promise<EmployeeIntervention[]> {
-    const response = await fetch(`${process.env.REACT_APP_API_URL}/employees/${id}/interventions`);
+    const response = await fetch(`${API_BASE_URL}/employees/${id}/interventions`);
     return parseResponse(response);
   }
 
   async createEmployee(employeeData: CreateEmployeeDTO): Promise<Employee> {
-    const response = await fetch(`${process.env.REACT_APP_API_URL}/employees`, {
+    const response = await fetch(`${API_BASE_URL}/employees`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -77,7 +79,7 @@ class EmployeeService {
   }
 
   async updateEmployee(id: number, employeeData: UpdateEmployeeDTO): Promise<Employee> {
-    const response = await fetch(`${process.env.REACT_APP_API_URL}/employees/${id}`, {
+    const response = await fetch(`${API_BASE_URL}/employees/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -88,7 +90,7 @@ class EmployeeService {
   }
 
   async deleteEmployee(id: number): Promise<void> {
-    const response = await fetch(`${process.env.REACT_APP_API_URL}/employees/${id}`, {
+    const response = await fetch(`${API_BASE_URL}/employees/${id}`, {
       method: 'DELETE',
     });
     await parseResponse(response);

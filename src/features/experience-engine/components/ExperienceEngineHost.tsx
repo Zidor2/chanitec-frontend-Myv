@@ -10,11 +10,13 @@ const hostAttribute = 'data-chanitec-experience-engine';
 interface ExperienceEngineHostProps {
   enabled: boolean;
   isAdmin: boolean;
+  isSudo?: boolean;
 }
 
 export const ExperienceEngineHost = ({
   enabled,
   isAdmin,
+  isSudo = false,
 }: ExperienceEngineHostProps) => {
   const [mountNode, setMountNode] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
@@ -50,6 +52,7 @@ export const ExperienceEngineHost = ({
       adapter={{
         currentPath: location.pathname,
         isAdmin,
+        isSudo,
       }}
       config={mockExperienceEngineConfig}
     />,

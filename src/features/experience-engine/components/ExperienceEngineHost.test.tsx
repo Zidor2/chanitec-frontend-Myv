@@ -3,10 +3,10 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ExperienceEngineHost } from './ExperienceEngineHost';
 
-const renderHost = (enabled = true) => render(
+const renderHost = (enabled = true, isSudo = false) => render(
   <React.StrictMode>
     <MemoryRouter initialEntries={['/clients']}>
-      <ExperienceEngineHost enabled={enabled} isAdmin={false} />
+      <ExperienceEngineHost enabled={enabled} isAdmin={false} isSudo={isSudo} />
     </MemoryRouter>
   </React.StrictMode>
 );
@@ -65,7 +65,7 @@ describe('ExperienceEngineHost', () => {
       Array.from(shadowRoot.querySelectorAll<HTMLButtonElement>('button'))
         .find((button) => button.textContent === 'Start tutorial')!
     );
-    expect(shadowRoot.textContent).toContain('Step 1 of 2');
+    expect(shadowRoot.textContent).toContain('Step 1 of 3');
     expect(global.fetch).not.toHaveBeenCalled();
 
     unmount();
@@ -238,6 +238,54 @@ describe('ExperienceEngineHost', () => {
     expect(getShadowRoot()!.querySelector('.cee-pin-marker--done')!.textContent).toBe('✓');
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/experience/feedback/8/status'),
+      expect.objectContaining({ method: 'PATCH' })
+    );
+
+    unmount();
+    target.remove();
+  });
+
+  it('lets sudo see and update multiple users’ comments on the same element', async () => {
+    const target = document.createElement('button');
+    target.id = 'shared-feedback-target';
+    document.body.appendChild(target);
+    localStorage.setItem('auth_token', 'test-token');
+    const records = [
+      { id: 8, userId: 1, comment: 'Premier commentaire', status: false },
+      { id: 9, userId: 2, comment: 'Deuxième commentaire', status: false },
+    ].map((record) => ({
+      ...record,
+      route: '/clients',
+      selector: { strategy: 'existing-id', selector: '#shared-feedback-target' },
+      createdAt: '2026-12-13T00:00:00.000Z',
+    }));
+    (global.fetch as jest.Mock).mockImplementation((_url, options?: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        json: async () => options?.method === 'PATCH'
+          ? { ...records[1], status: true }
+          : records,
+      })
+    );
+
+    const { unmount } = renderHost(true, true);
+    await waitFor(() => expect(getShadowRoot()).not.toBeNull());
+    fireEvent.click(getShadowRoot()!.querySelector<HTMLButtonElement>('.cee-launcher')!);
+    await waitFor(() => expect(getShadowRoot()!.querySelector('.cee-pin-marker')).not.toBeNull());
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/experience/feedback/all?route=%2Fclients'),
+      expect.any(Object)
+    );
+    expect(getShadowRoot()!.querySelectorAll('.cee-pin-marker')).toHaveLength(1);
+    fireEvent.click(getShadowRoot()!.querySelector<HTMLButtonElement>('.cee-pin-marker')!);
+    expect(getShadowRoot()!.textContent).toContain('Premier commentaire');
+    expect(getShadowRoot()!.textContent).toContain('Deuxième commentaire');
+    const checkboxes = getShadowRoot()!.querySelectorAll<HTMLInputElement>('.cee-feedback-pin input');
+    fireEvent.click(checkboxes[1]);
+    await waitFor(() => expect(checkboxes[1].checked).toBe(true));
+    expect(checkboxes[0].checked).toBe(false);
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/experience/feedback/9/status'),
       expect.objectContaining({ method: 'PATCH' })
     );
 

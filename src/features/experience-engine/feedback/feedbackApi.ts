@@ -58,14 +58,23 @@ export const submitFeedback = async (
   return readResponse<FeedbackApiRecord>(response);
 };
 
-export const listRouteFeedback = async (route: string): Promise<FeedbackApiRecord[]> => {
+export const listRouteFeedback = async (route: string, includeAllUsers = false): Promise<FeedbackApiRecord[]> => {
   const token = getToken();
+  const endpoint = includeAllUsers ? '/experience/feedback/all' : '/experience/feedback';
   const response = await fetch(
-    `${API_BASE_URL}/experience/feedback?route=${encodeURIComponent(route)}&limit=100`,
+    `${API_BASE_URL}${endpoint}?route=${encodeURIComponent(route)}&limit=100`,
     {
       headers: { Authorization: `Bearer ${token}` },
     }
   );
+  return readResponse<FeedbackApiRecord[]>(response);
+};
+
+export const listAllFeedback = async (): Promise<FeedbackApiRecord[]> => {
+  const token = getToken();
+  const response = await fetch(`${API_BASE_URL}/experience/feedback/all?limit=500`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   return readResponse<FeedbackApiRecord[]>(response);
 };
 

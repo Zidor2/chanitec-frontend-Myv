@@ -25,10 +25,10 @@ interface Geometry {
 const readGeometry = (element: HTMLElement): Geometry => {
   const rect = element.getBoundingClientRect();
   return {
-    top: rect.top - 5,
-    left: rect.left - 5,
-    width: rect.width + 10,
-    height: rect.height + 10,
+    top: rect.top,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height,
   };
 };
 
@@ -78,6 +78,28 @@ export const TutorialPlayer = ({
   const isRunning = status === 'inProgress' && Boolean(selectedTutorial && currentStep);
   const targetState = currentStep ? targetStatus(currentStep, currentPath) : null;
 
+  const finishStep = useCallback(() => {
+    if (!currentStep || !selectedTutorial) {
+      return;
+    }
+
+    setCompletedStepIds((current) => new Set(current).add(currentStep.id));
+    setSkippedStepIds((current) => {
+      const next = new Set(current);
+      next.delete(currentStep.id);
+      return next;
+    });
+
+    if (stepIndex === selectedTutorial.steps.length - 1) {
+      const remainingSkipped = new Set(skippedStepIds);
+      remainingSkipped.delete(currentStep.id);
+      setStatus(remainingSkipped.size > 0 ? 'skipped' : 'completed');
+      setTargetGeometry(null);
+      return;
+    }
+    setStepIndex((current) => current + 1);
+  }, [currentStep, selectedTutorial, skippedStepIds, stepIndex]);
+
   const refreshTarget = useCallback(() => {
     if (!currentStep?.target || currentStep.target.route !== currentPath) {
       setTargetGeometry(null);
@@ -105,6 +127,25 @@ export const TutorialPlayer = ({
     refreshTarget();
   }, [currentStep, isRunning, refreshTarget]);
 
+  useEffect(() => {
+    if (!isRunning || currentStep?.type !== 'interactive') {
+      return;
+    }
+
+    const target = targetElementRef.current;
+    if (!target) {
+      return;
+    }
+
+    // Let the user's real click reach the business control. Advance after its
+    // own click handlers have had a chance to run; never synthesize a click.
+    const handleTargetClick = () => {
+      Promise.resolve().then(finishStep);
+    };
+    target.addEventListener('click', handleTargetClick, true);
+    return () => target.removeEventListener('click', handleTargetClick, true);
+  }, [currentStep, finishStep, isRunning]);
+
   const startTutorial = () => {
     if (!selectedTutorial || selectedTutorial.steps.length === 0) {
       return;
@@ -113,28 +154,6 @@ export const TutorialPlayer = ({
     setCompletedStepIds(new Set());
     setSkippedStepIds(new Set());
     setStatus('inProgress');
-  };
-
-  const finishStep = () => {
-    if (!currentStep || !selectedTutorial) {
-      return;
-    }
-
-    setCompletedStepIds((current) => new Set(current).add(currentStep.id));
-    setSkippedStepIds((current) => {
-      const next = new Set(current);
-      next.delete(currentStep.id);
-      return next;
-    });
-
-    if (stepIndex === selectedTutorial.steps.length - 1) {
-      const remainingSkipped = new Set(skippedStepIds);
-      remainingSkipped.delete(currentStep.id);
-      setStatus(remainingSkipped.size > 0 ? 'skipped' : 'completed');
-      setTargetGeometry(null);
-      return;
-    }
-    setStepIndex((current) => current + 1);
   };
 
   const skipStep = () => {
@@ -173,26 +192,6 @@ export const TutorialPlayer = ({
     startTutorial();
   };
 
-  const handleRequiredAction = (event: React.MouseEvent<HTMLDivElement>) => {
-    const target = targetElementRef.current;
-    if (!target || currentStep?.type !== 'interactive') {
-      return;
-    }
-    const rect = target.getBoundingClientRect();
-    const insideTarget =
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom;
-    if (!insideTarget) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    target.click();
-    finishStep();
-  };
-
   const panelWidth = Math.min(360, window.innerWidth - 32);
   const panelLeft = targetGeometry
     ? targetGeometry.left + targetGeometry.width + panelWidth + 24 <= window.innerWidth
@@ -211,7 +210,31 @@ export const TutorialPlayer = ({
     <div className="cee-tutorial-surface">
       {targetGeometry && isRunning && currentStep?.type === 'interactive' && (
         <>
-          <div className="cee-tutorial-blocker" onClick={handleRequiredAction} aria-hidden="true" />
+          <div
+            className="cee-tutorial-blocker"
+            aria-hidden="true"
+            style={{ top: 0, left: 0, right: 0, height: targetGeometry.top }}
+          />
+          <div
+            className="cee-tutorial-blocker"
+            aria-hidden="true"
+            style={{ top: targetGeometry.top, left: 0, width: targetGeometry.left, height: targetGeometry.height }}
+          />
+          <div
+            className="cee-tutorial-blocker"
+            aria-hidden="true"
+            style={{
+              top: targetGeometry.top,
+              left: targetGeometry.left + targetGeometry.width,
+              right: 0,
+              height: targetGeometry.height,
+            }}
+          />
+          <div
+            className="cee-tutorial-blocker"
+            aria-hidden="true"
+            style={{ top: targetGeometry.top + targetGeometry.height, left: 0, right: 0, bottom: 0 }}
+          />
           <div
             className="cee-highlight cee-tutorial-target"
             style={targetGeometry}
@@ -302,7 +325,7 @@ export const TutorialPlayer = ({
             <p className="cee-copy">{currentStep.body}</p>
             <p className="cee-meta" aria-live="polite">
               Step {stepIndex + 1} of {selectedTutorial.steps.length}
-              {currentStep.type === 'interactive' ? ' · Try the action in Chanitec.' : ''}
+              {currentStep.type === 'interactive' ? ' · Click the highlighted control to perform this action.' : ''}
             </p>
             {targetState && targetState !== 'unique' && (
               <div className="cee-target-warning" role="status">
@@ -338,7 +361,7 @@ export const TutorialPlayer = ({
                 }
               >
                 {currentStep.type === 'interactive'
-                  ? 'Cliquez sur l’élément surligné'
+                  ? 'Click the highlighted control'
                   : stepIndex === selectedTutorial.steps.length - 1
                     ? 'Finish'
                     : 'Next'}

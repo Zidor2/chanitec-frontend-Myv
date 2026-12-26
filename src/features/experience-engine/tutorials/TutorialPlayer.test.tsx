@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TutorialDefinition } from '../types/experience-engine.types';
 import { TutorialPlayer } from './TutorialPlayer';
 
@@ -106,5 +106,50 @@ describe('TutorialPlayer', () => {
     expect(screen.getByText('This step target is not available on the current page.'))
       .toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
+  });
+
+  it('exposes only the guided control and advances after its real click handler runs', async () => {
+    const onAction = jest.fn();
+    const guidedTutorial: TutorialDefinition = {
+      ...tutorial,
+      steps: [
+        {
+          id: 'click-save',
+          title: 'Save the record',
+          body: 'Click Save to submit this record.',
+          type: 'interactive',
+          target: {
+            strategy: 'existing-id',
+            selector: '#guided-save',
+            route: '/clients',
+            reliability: 'high',
+            score: 95,
+            reason: 'Unique ID.',
+            status: 'unique',
+            matchCount: 1,
+            generatedAt: '2026-12-19T00:00:00.000Z',
+            summary: { tag: 'button', role: 'button', text: null },
+            fingerprint: 'button:form',
+          },
+        },
+        { id: 'next', title: 'Next step', body: 'Continue.', type: 'information' },
+      ],
+    };
+
+    render(
+      <>
+        <button id="guided-save" onClick={onAction}>Save</button>
+        <button>Another control</button>
+        <TutorialPlayer tutorials={[guidedTutorial]} currentPath="/clients" onClose={jest.fn()} />
+      </>
+    );
+
+    openAndStart();
+
+    expect(document.querySelectorAll('.cee-tutorial-blocker')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onAction).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByText('Step 2 of 2')).toBeInTheDocument());
   });
 });

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { Snackbar, Alert } from '@mui/material';
-import { HashRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { QuoteProvider } from './contexts/QuoteContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import QuotePage from './pages/QuotePage/QuotePage';
@@ -25,8 +25,9 @@ import PlanningPage from './pages/PlanningPage/PlanningPage';
 import UsersPage from './pages/UsersPage/UsersPage';
 import LogsPage from './pages/LogsPage/LogsPage';
 import TutorialsPage from './pages/TutorialsPage/TutorialsPage';
-import { PageKey } from './constants/pagePermissions';
+import { PageKey, isSudoUser } from './constants/pagePermissions';
 import { ExperienceEngineHost } from './features/experience-engine';
+import { TutorialRecordingController } from './features/experience-engine/tutorials/TutorialRecordingController';
 
 import './App.scss';
 
@@ -103,7 +104,7 @@ const theme = createTheme({
 
 // Protected Route component
 const ProtectedRoute = ({ children, page }: { children: React.ReactNode; page?: PageKey }) => {
-  const { loading, hasAccess } = useAuth();
+  const { loading, hasAccess, user } = useAuth();
   const isAuthenticated = authService.isAuthenticated();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -112,7 +113,7 @@ const ProtectedRoute = ({ children, page }: { children: React.ReactNode; page?: 
     return null;
   }
   if (page && !hasAccess(page)) {
-    return <Navigate to="/home" replace />;
+    return <Navigate to={isSudoUser(user) ? '/tutorials' : '/home'} replace />;
   }
   return <>{children}</>;
 };
@@ -130,7 +131,7 @@ const LoginWrapper = () => {
   const handleLogin = async (username: string, password: string) => {
     try {
       await login(username, password);
-      navigate('/home');
+                navigate('/home');
     } catch (error) {
       setNotification({
         open: true,
@@ -164,7 +165,8 @@ const LoginWrapper = () => {
 // Create a wrapper component that uses useNavigate
 const AppContent = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, isAdmin, logout } = useAuth();
+  const location = useLocation();
+  const { isAuthenticated, isAdmin, user, logout } = useAuth();
   const [notification, setNotification] = useState({
     open: false,
     message: '',
@@ -279,7 +281,8 @@ const AppContent = () => {
 
           <QuoteProvider>
             <div>
-              <ExperienceEngineHost enabled={isAuthenticated} isAdmin={isAdmin} />
+              <ExperienceEngineHost enabled={isAuthenticated} isAdmin={isAdmin} isSudo={isSudoUser(user)} />
+              <TutorialRecordingController enabled={isAuthenticated && isAdmin} currentPath={location.pathname} />
               <Routes>
                 <Route
               path="/login"
@@ -293,7 +296,7 @@ const AppContent = () => {
             <Route
               path="/home"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute page="home">
                   <HomePage currentPath="/home" onNavigate={handleNavigate} onLogout={handleLogout} />
                 </ProtectedRoute>
               }

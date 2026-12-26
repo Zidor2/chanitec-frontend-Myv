@@ -10,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   FormControl,
   FormControlLabel,
   IconButton,
@@ -50,6 +51,17 @@ import {
   saveTutorialDraft,
 } from '../../features/experience-engine/tutorials/tutorialBuilderStorage';
 import { TutorialStep } from '../../features/experience-engine/types/experience-engine.types';
+import {
+  FeedbackApiRecord,
+  listAllFeedback,
+  updateFeedbackStatus,
+} from '../../features/experience-engine/feedback/feedbackApi';
+import {
+  beginTutorialRecording,
+  clearRecordedTutorialSteps,
+  readRecordedTutorialSteps,
+  RecordedTutorialStep,
+} from '../../features/experience-engine/tutorials/tutorialRecorder';
 
 interface TutorialsPageProps {
   currentPath?: string;
@@ -84,6 +96,28 @@ const makeStep = (number: number): TutorialStep => ({
   type: 'information',
 });
 
+const feedbackPageName = (route: string) => {
+  const pathname = route.split('?')[0].replace(/\/$/, '') || '/';
+  const pageNames: Record<string, string> = {
+    '/': 'Accueil',
+    '/home': 'Accueil',
+    '/quote': 'Nouveau devis',
+    '/history': 'Historique',
+    '/clients': 'Clients',
+    '/items': 'Articles',
+    '/planning': 'Planning',
+    '/intervention': 'Intervention',
+    '/interventions': 'Interventions',
+    '/org-chart': 'Organigramme',
+    '/users': 'Utilisateurs',
+    '/tutorials': 'CEE',
+    '/logs': 'Journal',
+    '/financial': 'Financier',
+    '/help': 'Aide',
+  };
+  return pageNames[pathname] ?? (pathname.split('/').filter(Boolean).join(' › ') || 'Page inconnue');
+};
+
 const TutorialsPage: React.FC<TutorialsPageProps> = ({
   currentPath = '/tutorials',
   onNavigate,
@@ -91,6 +125,14 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
 }) => {
   const { user, isAdmin } = useAuth();
   const [tutorials, setTutorials] = useState<TutorialDraft[]>([]);
+  const [feedbackRecords, setFeedbackRecords] = useState<FeedbackApiRecord[]>([]);
+  const [feedbackLoading, setFeedbackLoading] = useState(true);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [updatingFeedbackId, setUpdatingFeedbackId] = useState<number | null>(null);
+  const [recordedSteps, setRecordedSteps] = useState<RecordedTutorialStep[]>([]);
+  const [recordedTitle, setRecordedTitle] = useState('');
+  const [recordSaveOpen, setRecordSaveOpen] = useState(false);
+  const [recordSaveLoading, setRecordSaveLoading] = useState(false);
   const [draft, setDraft] = useState<TutorialDraft>(() => readTutorialDraft() ?? emptyDraft());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [targetRoutes, setTargetRoutes] = useState<Record<number, string>>({});
@@ -99,6 +141,7 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [guideOpen, setGuideOpen] = useState(false);
   const [routesInput, setRoutesInput] = useState(() =>
     (readTutorialDraft()?.applicableRoutes ?? []).join(', ')
   );
@@ -122,13 +165,97 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
     }
   }, []);
 
+  const loadFeedback = useCallback(async () => {
+    try {
+      setFeedbackLoading(true);
+      setFeedbackError(null);
+      setFeedbackRecords(await listAllFeedback());
+    } catch (loadError) {
+      setFeedbackError(loadError instanceof Error ? loadError.message : 'Impossible de charger l’historique CEE.');
+    } finally {
+      setFeedbackLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isAdmin || !isStrictAdmin) {
       onNavigate?.('/home');
       return;
     }
     loadTutorials();
-  }, [isAdmin, isStrictAdmin, loadTutorials, onNavigate]);
+    loadFeedback();
+  }, [isAdmin, isStrictAdmin, loadFeedback, loadTutorials, onNavigate]);
+
+  useEffect(() => {
+    const checkRecordedSteps = () => {
+      const steps = readRecordedTutorialSteps();
+      if (!steps) return;
+      clearRecordedTutorialSteps();
+      setRecordedSteps(steps);
+      setRecordedTitle('');
+      setRecordSaveOpen(true);
+    };
+    checkRecordedSteps();
+    window.addEventListener('hashchange', checkRecordedSteps);
+    return () => window.removeEventListener('hashchange', checkRecordedSteps);
+  }, []);
+
+  const setFeedbackChecked = async (record: FeedbackApiRecord, checked: boolean) => {
+    try {
+      setUpdatingFeedbackId(record.id);
+      setFeedbackError(null);
+      const updated = await updateFeedbackStatus(record.id, checked);
+      setFeedbackRecords((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (updateError) {
+      setFeedbackError(updateError instanceof Error ? updateError.message : 'Impossible de mettre à jour cette demande.');
+    } finally {
+      setUpdatingFeedbackId(null);
+    }
+  };
+
+  const startRecording = () => {
+    beginTutorialRecording();
+    onNavigate?.('/quote');
+  };
+
+  const saveRecordedTutorial = async () => {
+    const title = recordedTitle.trim();
+    const id = slugify(title);
+    if (!id) {
+      setError('Donnez un nom avec au moins une lettre ou un chiffre.');
+      return;
+    }
+    if (recordedSteps.length === 0) {
+      setError('Aucun clic n’a été enregistré. Relancez l’enregistrement et effectuez les étapes dans l’application.');
+      return;
+    }
+    const applicableRoutes = Array.from(new Set(recordedSteps.map((item) => item.route)));
+    const tutorial: TutorialDraft = {
+      id,
+      title,
+      description: `Parcours enregistré automatiquement (${recordedSteps.length} clic${recordedSteps.length === 1 ? '' : 's'}).`,
+      category: 'Enregistré',
+      estimatedDurationMinutes: Math.max(1, Math.ceil(recordedSteps.length / 4)),
+      applicableRoutes: applicableRoutes.length ? applicableRoutes : ['/quote'],
+      version: 1,
+      isDemo: false,
+      isActive: true,
+      steps: recordedSteps.map((item) => item.step),
+    };
+    try {
+      setRecordSaveLoading(true);
+      setError(null);
+      const saved = await createTutorial(tutorial);
+      setRecordSaveOpen(false);
+      setRecordedSteps([]);
+      setNotice(`Tutoriel « ${saved.title} » enregistré avec ${saved.steps.length} clic${saved.steps.length === 1 ? '' : 's'}.`);
+      await loadTutorials();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer le tutoriel.');
+    } finally {
+      setRecordSaveLoading(false);
+    }
+  };
 
   const { steps: draftSteps, applicableRoutes: draftRoutes } = draft;
 
@@ -153,19 +280,6 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
     setEditingId(null);
     setRoutesInput('');
     setTargetRoutes({});
-  };
-
-  const openCreate = () => {
-    clearTutorialDraft();
-    setDraft({
-      ...emptyDraft(),
-      id: '',
-      steps: [makeStep(1)],
-    });
-    setEditingId(null);
-    setRoutesInput('');
-    setTargetRoutes({ 0: '/home' });
-    setDialogOpen(true);
   };
 
   const openEdit = (tutorial: TutorialDraft) => {
@@ -309,14 +423,17 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
       <Box sx={{ display: 'grid', gap: 3 }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" gap={2}>
           <Box>
-            <Typography variant="h4" gutterBottom>Gestion des tutoriels</Typography>
+            <Typography variant="h4" gutterBottom>Gestion CEE</Typography>
             <Typography color="text.secondary">
-              Créez des parcours guidés et choisissez visuellement les boutons à mettre en évidence.
+              Cliquez sur « Enregistrer un parcours », utilisez les pages normalement, puis arrêtez l’enregistrement et donnez un nom au tutoriel.
             </Typography>
           </Box>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
-            Nouveau tutoriel
-          </Button>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" onClick={() => setGuideOpen(true)}>Guide d’utilisation</Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={startRecording}>
+              Enregistrer un parcours
+            </Button>
+          </Stack>
         </Stack>
 
         {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
@@ -371,7 +488,143 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
             </TableBody>
           </Table>
         </TableContainer>
+
+        <Box sx={{ display: 'grid', gap: 1 }}>
+          <Box>
+            <Typography variant="h5">Historique des demandes de changement</Typography>
+            <Typography color="text.secondary">
+              Les commentaires envoyés depuis les pages de l’application. Cochez une demande quand elle est traitée.
+            </Typography>
+          </Box>
+          {feedbackError && <Alert severity="error" onClose={() => setFeedbackError(null)}>{feedbackError}</Alert>}
+          <TableContainer component={Paper}>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Page</TableCell>
+                  <TableCell>Demande / élément</TableCell>
+                  <TableCell>Commentaire</TableCell>
+                  <TableCell>Date</TableCell>
+                  <TableCell align="center">Traitée</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {feedbackLoading ? (
+                  <TableRow><TableCell colSpan={5} align="center"><CircularProgress size={24} /></TableCell></TableRow>
+                ) : feedbackRecords.length === 0 ? (
+                  <TableRow><TableCell colSpan={5} align="center">Aucune demande de changement enregistrée.</TableCell></TableRow>
+                ) : feedbackRecords.map((record) => (
+                  <TableRow key={record.id} hover>
+                    <TableCell>
+                      <Typography fontWeight={600}>Page {feedbackPageName(record.route)}</Typography>
+                      <Typography variant="caption" color="text.secondary">{record.route}</Typography>
+                    </TableCell>
+                    <TableCell>{record.selector.summary.text || record.selector.summary.role || record.selector.selector}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'pre-wrap', minWidth: 220 }}>{record.comment}</TableCell>
+                    <TableCell>{new Date(record.createdAt).toLocaleString()}</TableCell>
+                    <TableCell align="center">
+                      <Checkbox
+                        checked={record.status}
+                        disabled={updatingFeedbackId === record.id}
+                        onChange={(event) => setFeedbackChecked(record, event.target.checked)}
+                        inputProps={{ 'aria-label': `Marquer comme traitée : ${record.comment}` }}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
       </Box>
+
+      <Dialog
+        open={recordSaveOpen}
+        onClose={() => { if (!recordSaveLoading) setRecordSaveOpen(false); }}
+        fullWidth
+        maxWidth="sm"
+        aria-labelledby="recorded-tutorial-title"
+      >
+        <DialogTitle id="recorded-tutorial-title">Nommer le tutoriel enregistré</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              autoFocus
+              label="Nom du tutoriel"
+              value={recordedTitle}
+              onChange={(event) => setRecordedTitle(event.target.value)}
+              required
+              helperText="L’identifiant sera créé automatiquement à partir du nom."
+              inputProps={{ maxLength: 200 }}
+            />
+            <Alert severity={recordedSteps.length ? 'info' : 'warning'}>
+              {recordedSteps.length
+                ? `${recordedSteps.length} clic${recordedSteps.length === 1 ? '' : 's'} capturé${recordedSteps.length === 1 ? '' : 's'}. Les valeurs saisies dans les champs ne sont pas enregistrées.`
+                : 'Aucun clic capturé. Fermez cette fenêtre et démarrez un nouvel enregistrement.'}
+            </Alert>
+            <Stack spacing={0.5}>
+              {recordedSteps.slice(0, 6).map(({ step, route }, index) => (
+                <Typography key={step.id} variant="body2" color="text.secondary">
+                  {index + 1}. {step.title} — {route}
+                </Typography>
+              ))}
+              {recordedSteps.length > 6 && (
+                <Typography variant="caption" color="text.secondary">Et {recordedSteps.length - 6} autre(s) clic(s)…</Typography>
+              )}
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={recordSaveLoading} onClick={() => setRecordSaveOpen(false)}>Annuler</Button>
+          <Button
+            variant="contained"
+            disabled={recordSaveLoading || recordedSteps.length === 0 || !recordedTitle.trim()}
+            onClick={saveRecordedTutorial}
+          >
+            {recordSaveLoading ? 'Enregistrement…' : 'Enregistrer le tutoriel'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={guideOpen} onClose={() => setGuideOpen(false)} fullWidth maxWidth="md" aria-labelledby="tutorial-guide-title">
+        <DialogTitle id="tutorial-guide-title">Guide d’utilisation des tutoriels</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Typography color="text.secondary">Pour créer un tutoriel, démarrez l’enregistrement, parcourez les pages et cliquez sur les éléments à montrer. Arrêtez l’enregistrement pour nommer puis sauvegarder le tutoriel.</Typography>
+            <Divider />
+            <Box>
+              <Typography variant="h6">1. Enregistrer un parcours</Typography>
+              <Typography>Cliquez sur « Enregistrer un parcours ». L’application ouvre Nouveau Devis et mémorise les clics ainsi que leurs pages. Les valeurs tapées dans les champs ne sont pas enregistrées. Utilisez la barre rouge en bas pour terminer et nommer le tutoriel ou annuler l’enregistrement.</Typography>
+            </Box>
+            <Box>
+              <Typography variant="h6">2. Liste des tutoriels</Typography>
+              <Typography>La liste affiche le titre, la catégorie, le nombre d’étapes, les pages concernées et le statut. Utilisez « Nouveau tutoriel » pour créer un parcours, l’icône crayon pour modifier ou la corbeille pour le supprimer après confirmation. Un tutoriel inactif n’est pas proposé aux utilisateurs.</Typography>
+            </Box>
+            <Divider />
+            <Box>
+              <Typography variant="h6">3. Modifier un tutoriel existant</Typography>
+              <Typography>Renseignez un identifiant court (minuscules et tirets), un titre, une description, une catégorie, la durée et la version. « Pages applicables » accepte des routes séparées par des virgules; laissez vide pour toutes les pages. Ajoutez au moins une étape, puis enregistrez. Les brouillons sont conservés dans cette session pendant le choix d’une cible.</Typography>
+            </Box>
+            <Divider />
+            <Box>
+              <Typography variant="h6">3. Éditer les étapes</Typography>
+              <Typography>Chaque étape a un identifiant unique, un titre, une instruction et un type. Une étape informative explique une action et se valide avec Suivant. Une étape « Clic guidé » assombrit la page et laisse seulement sa cible accessible. Le clic réel de l’utilisateur exécute l’action du bouton et fait avancer le parcours. Ajoutez les étapes dans l’ordre du parcours; chaque étape de clic doit avoir une cible unique.</Typography>
+            </Box>
+            <Divider />
+            <Box>
+              <Typography variant="h6">4. Choisir une cible visuellement</Typography>
+              <Typography>Indiquez la route de la page où se trouve l’élément puis choisissez « Choisir visuellement ». Sur la page ouverte, cliquez sur l’élément à mettre en évidence. La sélection revient au gestionnaire et affiche le résultat. Vérifiez que la cible est unique; utilisez « Resélectionner » si l’élément ou la page change.</Typography>
+            </Box>
+            <Divider />
+            <Box>
+              <Typography variant="h6">5. Lancer un tutoriel</Typography>
+              <Typography>Dans l’application, ouvrez « Tutorials », sélectionnez un parcours puis « Start tutorial ». Suivez les instructions. Utilisez Précédent/Suivant, Ignorer l’étape ou Quitter; les étapes ignorées et les sorties anticipées ne sont pas comptées comme terminées. Une cible absente ou ambiguë peut être réessayée ou ignorée.</Typography>
+            </Box>
+            <Alert severity="info">Les tutoriels guident l’utilisateur et ne remplissent pas les formulaires à sa place. Les étapes interactives lui demandent d’effectuer lui-même l’action dans l’application.</Alert>
+          </Stack>
+        </DialogContent>
+        <DialogActions><Button onClick={() => setGuideOpen(false)}>Fermer le guide</Button></DialogActions>
+      </Dialog>
 
       <Dialog open={dialogOpen} onClose={closeDialog} fullWidth maxWidth="lg">
         <DialogTitle>{editingId ? 'Modifier le tutoriel' : 'Créer un tutoriel'}</DialogTitle>
@@ -486,7 +739,7 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
                         })}
                       >
                         <MenuItem value="information">Information</MenuItem>
-                        <MenuItem value="interactive">Action obligatoire</MenuItem>
+                        <MenuItem value="interactive">Clic guidé (action requise)</MenuItem>
                       </TextField>
                     </FormControl>
                   </Box>
@@ -530,7 +783,11 @@ const TutorialsPage: React.FC<TutorialsPageProps> = ({
                         </Button>
                       }
                     >
-                      Cible sélectionnée : {step.target.selector}
+                      <strong>{step.type === 'interactive' ? 'Clic guidé prêt.' : 'Cible informative.'}</strong>{' '}
+                      {step.type === 'interactive'
+                        ? 'Pendant le tutoriel, seule cette zone restera accessible et son vrai clic exécutera l’action.'
+                        : 'Cette cible sera mise en évidence pendant l’explication.'}{' '}
+                      Cible : {step.target.selector}
                     </Alert>
                   )}
                 </Stack>

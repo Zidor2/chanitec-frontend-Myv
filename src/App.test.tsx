@@ -1,9 +1,9 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+jest.mock('jspdf', () => jest.fn());
 import App from './App';
 
-test('renders learn react link', () => {
+test('renders the Chanitec application shell', () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  expect(screen.getByText(/initialisation du serveur/i)).toBeInTheDocument();
 });

@@ -26,12 +26,14 @@ const TotalSection: React.FC<TotalSectionProps> = ({
 
   // Calculate discount amount
   const discountAmount = remise && remise > 0 ? (originalTotalHT * (remise / 100)) : 0;
+  const showRemise = Number(discountAmount.toFixed(2)) > 0;
 
   // Total after remise
   const totalAfterRemise = originalTotalHT - discountAmount;
 
   // Calculate HBC amount on the discounted total
   const hbcAmount = hbc && hbc > 0 ? totalAfterRemise * (hbc / 100) : 0;
+  const showHbc = Number(hbcAmount.toFixed(2)) > 0;
 
   // Total after HBC and before VAT
   const totalAfterHBC = totalAfterRemise + hbcAmount;
@@ -52,7 +54,7 @@ const TotalSection: React.FC<TotalSectionProps> = ({
               <TableCell className="total-label">TOTAL OFFRE USD HT:</TableCell>
               <TableCell align="right" className="total-value">{originalTotalHT.toFixed(2)}</TableCell>
             </TableRow>
-            {remise && remise > 0 && (
+            {showRemise && (
               <TableRow>
                 <TableCell className="total-label">Remise ({remise}%):</TableCell>
                 <TableCell align="right" className="total-value" style={{ color: '#4caf50' }}>
@@ -60,7 +62,7 @@ const TotalSection: React.FC<TotalSectionProps> = ({
                 </TableCell>
               </TableRow>
             )}
-            {hbc && hbc > 0 && (
+            {showHbc && (
               <TableRow>
                 <TableCell className="total-label">HBC ({hbc}%):</TableCell>
                 <TableCell align="right" className="total-value" style={{ color: '#ffa000' }}>
@@ -69,11 +71,11 @@ const TotalSection: React.FC<TotalSectionProps> = ({
               </TableRow>
             )}
             <TableRow>
-              <TableCell className="total-label">TOTAL HT APRÈS REMISE{hbc && hbc > 0 ? ' + HBC' : ''}:</TableCell>
+              <TableCell className="total-label">TOTAL HT APRÈS REMISE{showHbc ? ' + HBC' : ''}:</TableCell>
               <TableCell align="right" className="total-value">{totalAfterHBC.toFixed(2)}</TableCell>
             </TableRow>
             <TableRow>
-              <TableCell className="total-label">TVA:</TableCell>
+              <TableCell className="total-label">TVA (16%):</TableCell>
               <TableCell align="right" className="total-value">{vatOnTotal.toFixed(2)}</TableCell>
             </TableRow>
             <TableRow className="grand-total-row">

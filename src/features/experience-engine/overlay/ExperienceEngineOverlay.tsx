@@ -35,7 +35,7 @@ interface Geometry {
 }
 
 interface FeedbackPin {
-  record: FeedbackApiRecord;
+  records: FeedbackApiRecord[];
   geometry: Geometry;
 }
 
@@ -283,7 +283,7 @@ export const ExperienceEngineOverlay = ({
     }
 
     let active = true;
-    listRouteFeedback(adapter.currentPath)
+    listRouteFeedback(adapter.currentPath, adapter.isSudo)
       .then((records) => {
         if (active) {
           setFeedbackRecords(records);
@@ -299,7 +299,7 @@ export const ExperienceEngineOverlay = ({
     return () => {
       active = false;
     };
-  }, [adapter.currentPath, isOpen]);
+  }, [adapter.currentPath, adapter.isSudo, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -308,13 +308,21 @@ export const ExperienceEngineOverlay = ({
 
     let animationFrame = 0;
     const resolvePins = () => {
-      setFeedbackPins(feedbackRecords.flatMap((record) => {
+      const pins = new Map<HTMLElement, FeedbackPin>();
+      feedbackRecords.forEach((record) => {
         const elements = resolveSelectorElements(record.selector);
         if (elements.length !== 1) {
-          return [];
+          return;
         }
-        return [{ record, geometry: readGeometry(elements[0]) }];
-      }));
+        const element = elements[0];
+        const existing = pins.get(element);
+        if (existing) {
+          existing.records.push(record);
+        } else {
+          pins.set(element, { records: [record], geometry: readGeometry(element) });
+        }
+      });
+      setFeedbackPins(Array.from(pins.values()));
     };
     const schedulePins = () => {
       cancelAnimationFrame(animationFrame);
@@ -421,7 +429,11 @@ export const ExperienceEngineOverlay = ({
     listTutorials(adapter.currentPath)
       .then((records) => {
         if (active) {
-          setTutorials(records);
+          const existingIds = new Set(records.map((tutorial) => tutorial.id));
+          setTutorials([
+            ...records,
+            ...demoTutorials.filter((tutorial) => !existingIds.has(tutorial.id)),
+          ]);
         }
       })
       .catch((error) => {
@@ -480,8 +492,10 @@ export const ExperienceEngineOverlay = ({
         />
       )}
 
-      {isOpen && feedbackPins.map(({ record, geometry }) => {
-        const isExpanded = openPinId === record.id;
+      {isOpen && feedbackPins.map(({ records, geometry }) => {
+        const pinId = records[0].id;
+        const isExpanded = openPinId === pinId;
+        const isDone = records.every((record) => record.status);
         const markerStyle: React.CSSProperties = {
           left: geometry.left + geometry.width - 9,
           top: geometry.top - 9,
@@ -491,38 +505,46 @@ export const ExperienceEngineOverlay = ({
         const left = window.innerWidth - targetRight - 16 >= pinWidth
           ? targetRight + 12
           : geometry.left - pinWidth - 12;
+        const top = Math.max(16, Math.min(geometry.top, window.innerHeight - 150));
         const style: React.CSSProperties = {
           left: Math.max(16, Math.min(left, window.innerWidth - pinWidth - 16)),
-          top: Math.max(16, Math.min(geometry.top, window.innerHeight - 150)),
+          top,
+          maxHeight: Math.max(0, window.innerHeight - top - 16),
         };
         return (
-          <React.Fragment key={record.id}>
+          <React.Fragment key={pinId}>
             <button
               type="button"
-              className={`cee-pin-marker${record.status ? ' cee-pin-marker--done' : ''}`}
+              className={`cee-pin-marker${isDone ? ' cee-pin-marker--done' : ''}`}
               style={markerStyle}
-              aria-label={record.status ? 'Commentaire résolu' : 'Commentaire à traiter'}
+              aria-label={records.length > 1
+                ? `${records.length} commentaires`
+                : isDone ? 'Commentaire résolu' : 'Commentaire à traiter'}
               aria-expanded={isExpanded}
-              onClick={() => setOpenPinId(isExpanded ? null : record.id)}
+              onClick={() => setOpenPinId(isExpanded ? null : pinId)}
             >
-              {record.status ? '✓' : ''}
+              {records.length > 1 ? records.length : isDone ? '✓' : ''}
             </button>
             {isExpanded && (
               <div
-                className={`cee-feedback-pin${record.status ? ' cee-feedback-pin--done' : ''}`}
+                className={`cee-feedback-pin${isDone ? ' cee-feedback-pin--done' : ''}`}
                 style={style}
                 role="note"
               >
-                <p>{record.comment}</p>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={record.status}
-                    disabled={updatingFeedbackId === record.id}
-                    onChange={(event) => handleFeedbackStatus(record, event.target.checked)}
-                  />
-                  {record.status ? 'Résolu' : 'Marquer comme résolu'}
-                </label>
+                {records.map((record) => (
+                  <div key={record.id} className="cee-feedback-pin-entry">
+                    <p>{record.comment}</p>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={record.status}
+                        disabled={updatingFeedbackId === record.id}
+                        onChange={(event) => handleFeedbackStatus(record, event.target.checked)}
+                      />
+                      {record.status ? 'Résolu' : 'Marquer comme résolu'}
+                    </label>
+                  </div>
+                ))}
               </div>
             )}
           </React.Fragment>

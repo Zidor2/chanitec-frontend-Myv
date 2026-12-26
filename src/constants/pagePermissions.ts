@@ -1,4 +1,5 @@
 export interface PermissionUser {
+  username?: string | null;
   role?: string;
   permissions?: string[] | string | null;
 }
@@ -7,6 +8,10 @@ export const SUDO_USERNAME = 'sudo';
 
 export function isHiddenSudoUser(user?: { username?: string | null } | null): boolean {
   return String(user?.username || '').trim().toLowerCase() === SUDO_USERNAME;
+}
+
+export function isSudoUser(user?: { username?: string | null } | null): boolean {
+  return isHiddenSudoUser(user);
 }
 
 export const PAGE_KEYS = [
@@ -105,6 +110,8 @@ export function hasAllAccess(permissions: string[]): boolean {
 
 export function hasPageAccess(user: PermissionUser | null | undefined, page: PageKey): boolean {
   if (!user) return false;
+  if (isSudoUser(user)) return true;
+  if (page === 'tutorials' || page === 'logs') return false;
   const permissions = normalizePermissions(user);
   if (hasAllAccess(permissions)) return true;
   if (page === 'home') return true;

@@ -33,7 +33,7 @@ import { Client, Site, Split } from '../../models/Quote'; // <-- Import Split he
 import { apiService } from '../../services/api-service';
 import './ClientsPage.scss';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = process.env.REACT_APP_API_URL || '/api';
 
 interface SplitLookupResult {
   exists: boolean;

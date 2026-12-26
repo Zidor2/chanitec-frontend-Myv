@@ -16,7 +16,7 @@ import Layout from '../../components/Layout/Layout';
 import { PriceOffer } from '../../models/PriceOffer';
 import { priceOfferService } from '../../services/price-offer-service';
 import { apiService } from '../../services/api-service';
-import { calculateTotalWithRemise, calculateVAT } from '../../utils/calculations';
+import { calculateTotalWithRemise, calculateTotalWithRemiseAndHBC, calculateVAT } from '../../utils/calculations';
 import './PriceOfferPage.scss';
 import PrintBackgroundLogos from '../../components/PrintBackgroundLogos/PrintBackgroundLogos';
 import logo512 from '../../assets/logo512.png';
@@ -135,6 +135,14 @@ const PriceOfferPage: React.FC<PriceOfferPageProps> = ({ currentPath, onNavigate
     );
   }
 
+  const totalHT = Number(priceOffer.totalHT ?? 0);
+  const remise = Number(priceOffer.remise ?? 0);
+  const hbc = Number(priceOffer.hbc ?? 0);
+  const totalAfterRemise = calculateTotalWithRemise(totalHT, remise);
+  const totalAfterHBC = calculateTotalWithRemiseAndHBC(totalHT, remise, hbc);
+  const hbcAmount = totalAfterHBC - totalAfterRemise;
+  const showHBC = Number(hbcAmount.toFixed(2)) > 0;
+
   return (
     <Layout currentPath={currentPath} onNavigate={onNavigate} onLogout={onLogout}>
       <Container maxWidth="lg" className="price-offer-page">
@@ -225,14 +233,22 @@ const PriceOfferPage: React.FC<PriceOfferPageProps> = ({ currentPath, onNavigate
                       </td>
                     </tr>
                   )}
+                  {showHBC && (
+                    <tr>
+                      <td style={{ border: '1px solid #000', padding: '0.4rem' }}>
+                        <Typography variant="subtitle1">HBC ({hbc}%):</Typography>
+                      </td>
+                      <td style={{ border: '1px solid #000', padding: '0.4rem', textAlign: 'right' }}>
+                        <Typography variant="body1">+{hbcAmount.toFixed(2)}</Typography>
+                      </td>
+                    </tr>
+                  )}
                   <tr>
                     <td style={{ border: '1px solid #000', padding: '0.4rem' }}>
-                      <Typography variant="subtitle1">TOTAL HT APRÈS REMISE</Typography>
+                      <Typography variant="subtitle1">TOTAL HT APRÈS REMISE{showHBC ? ' + HBC' : ''}</Typography>
                     </td>
                     <td style={{ border: '1px solid #000', padding: '0.4rem', textAlign: 'right' }}>
-                      <Typography variant="body1">
-                        {calculateTotalWithRemise(Number(priceOffer.totalHT ?? 0), priceOffer.remise || 0).toFixed(2)}
-                      </Typography>
+                      <Typography variant="body1">{totalAfterHBC.toFixed(2)}</Typography>
                     </td>
                   </tr>
                   <tr>
@@ -241,7 +257,7 @@ const PriceOfferPage: React.FC<PriceOfferPageProps> = ({ currentPath, onNavigate
                     </td>
                     <td style={{ border: '1px solid #000', padding: '0.4rem', textAlign: 'right' }}>
                       <Typography variant="body1">
-                        {calculateVAT(calculateTotalWithRemise(Number(priceOffer.totalHT ?? 0), priceOffer.remise || 0)).toFixed(2)}
+                        {calculateVAT(totalAfterHBC).toFixed(2)}
                       </Typography>
                     </td>
                   </tr>

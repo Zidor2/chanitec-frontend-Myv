@@ -171,10 +171,13 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
   const remiseAmount = currentQuote.remise && currentQuote.remise > 0
     ? currentQuote.totalHT * (currentQuote.remise / 100)
     : 0;
+  const showRemise = Number(remiseAmount.toFixed(2)) > 0;
   const totalAfterRemise = calculateTotalWithRemise(currentQuote.totalHT, currentQuote.remise || 0);
   const totalAfterHBC = currentQuote.hbc && currentQuote.hbc > 0
     ? calculateTotalWithRemiseAndHBC(currentQuote.totalHT, currentQuote.remise || 0, currentQuote.hbc)
     : totalAfterRemise;
+  const hbcAmount = totalAfterHBC - totalAfterRemise;
+  const showHbc = Number(hbcAmount.toFixed(2)) > 0;
 
   return (
     <Layout currentPath={currentPath} onNavigate={onNavigate} onHomeClick={handleHomeClick}>
@@ -235,24 +238,24 @@ const QuoteTest: React.FC<QuoteTestProps> = ({ currentPath, onNavigate }) => {
             <tbody>
               <tr>
                 <th>TOTAL OFFRE USD HT:</th>
-                <td>{formatNumberWithSpaces(currentQuote.totalHT)}</td>
+                <td>$ {formatNumberWithSpaces(currentQuote.totalHT)}</td>
               </tr>
-              {currentQuote.remise !== undefined && currentQuote.remise !== null && currentQuote.remise > 0 && (
+              {showRemise && (
                 <tr>
                   <th>REMISE:</th>
-                  <td>-{formatNumberWithSpaces(remiseAmount)}</td>
+                  <td>-$ {formatNumberWithSpaces(remiseAmount)}</td>
                 </tr>
               )}
-              {currentQuote.remise !== undefined && currentQuote.remise !== null && currentQuote.remise > 0 && (
+              {showRemise && (
                 <tr>
                   <th>TOTAL HT APRÈS REMISE:</th>
-                  <td>{formatNumberWithSpaces(totalAfterRemise)}</td>
+                  <td>$ {formatNumberWithSpaces(totalAfterRemise)}</td>
                 </tr>
               )}
-              {currentQuote.hbc !== undefined && currentQuote.hbc !== null && currentQuote.hbc > 0 && (
+              {showHbc && (
                 <tr>
-                  <th>HBC ({currentQuote.hbc.toFixed(2)}%):</th>
-                  <td>$ {formatNumberWithSpaces(totalAfterHBC - totalAfterRemise)}</td>
+                  <th>HBC ({Number(currentQuote.hbc ?? 0).toFixed(2)}%):</th>
+                  <td>$ {formatNumberWithSpaces(hbcAmount)}</td>
                 </tr>
               )}
               <tr>

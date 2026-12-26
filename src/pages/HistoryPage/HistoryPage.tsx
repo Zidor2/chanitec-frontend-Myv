@@ -114,10 +114,10 @@ const QuoteConfirmationModal: React.FC<QuoteConfirmationModalProps> = ({
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Total TTC: {quote.remise && quote.remise > 0 ?
-                  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format(
+                  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(
                     calculateTotalTTCAfterDiscount(quote)
                   ) + ` (avec remise de ${quote.remise}%)` :
-                  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format(quote.totalTTC)
+                  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(quote.totalTTC)
                 }
               </Typography>
             </Box>
@@ -742,7 +742,7 @@ ${quoteDetails}`);
                           <Typography className="value total">
                             {latestQuote.remise && latestQuote.remise > 0 ? (
                               <>
-                                {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format(
+                                {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(
                                   calculateTotalTTCAfterDiscount(latestQuote)
                                 )}
                                 <Typography
@@ -758,7 +758,7 @@ ${quoteDetails}`);
                                 </Typography>
                               </>
                             ) : (
-                              new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format(latestQuote.totalTTC)
+                              new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(latestQuote.totalTTC)
                             )}
                           </Typography>
                         </Box>
@@ -874,7 +874,7 @@ ${quoteDetails}`);
                                 <Typography className="value total">
                                   {quote.remise && quote.remise > 0 ? (
                                     <>
-                                      {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format(
+                                      {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(
                                         calculateTotalTTCAfterDiscount(quote)
                                       )}
                                       <Typography
@@ -890,7 +890,7 @@ ${quoteDetails}`);
                                       </Typography>
                                     </>
                                   ) : (
-                                    new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD' }).format(quote.totalTTC)
+                                    new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(quote.totalTTC)
                                   )}
                                 </Typography>
                               </Box>

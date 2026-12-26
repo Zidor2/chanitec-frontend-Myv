@@ -29,6 +29,7 @@ class PriceOfferService {
       tva: quote.tva,
       totalTTC: quote.totalTTC,
       remise: quote.remise,
+      hbc: quote.hbc,
       createdAt: now,
       updatedAt: now
     };

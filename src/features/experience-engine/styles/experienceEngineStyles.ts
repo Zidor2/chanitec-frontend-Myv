@@ -36,7 +36,7 @@ export const experienceEngineStyles = `
   }
 
   .cee-tutorial-launcher {
-    display: none;
+    display: block;
     position: fixed;
     right: 88px;
     bottom: 24px;
@@ -146,6 +146,8 @@ export const experienceEngineStyles = `
     position: fixed;
     z-index: 10025;
     width: min(260px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
     padding: 11px 12px;
     border: 1px solid #f59e0b;
     border-left-width: 4px;
@@ -159,6 +161,12 @@ export const experienceEngineStyles = `
   .cee-feedback-pin--done {
     border-color: #16a34a;
     background: #f0fdf4;
+  }
+
+  .cee-feedback-pin-entry + .cee-feedback-pin-entry {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #d1d5db;
   }
 
   .cee-feedback-pin p {

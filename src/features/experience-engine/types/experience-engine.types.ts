@@ -9,6 +9,7 @@ export interface ExperienceEngineConfig {
 export interface ExperienceEngineAdapter {
   currentPath: string;
   isAdmin: boolean;
+  isSudo?: boolean;
 }
 
 export type SelectorStrategy =
